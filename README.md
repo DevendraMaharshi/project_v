@@ -43,7 +43,7 @@ npm run dev:web      # http://localhost:3000; proxies /api/v1 to API_INTERNAL_UR
 |---|---|---|
 | `npm run typecheck` | `tsc` for shared, api, web | — |
 | `npm run lint` | ESLint (typescript-eslint, react-hooks) | — |
-| `npm run test:unit` | chunking, fusion, citation validation, prompt escaping, PDF layout and table reconstruction, filename and id sanitizing | — |
+| `npm run test:unit` | chunking, fusion, citation validation, prompt escaping, PDF layout and table reconstruction, filename/id sanitizing, rate-limit keys, and the OpenAI SDK adapter against a local HTTP stub (request shape, strict structured output, refusal handling) | — |
 | `npm run test:integration` | Supertest against the real API and Postgres (a dedicated `*_test` database, created automatically) with the mock provider: auth/CSRF/session revocation, tenant isolation and the canary, ingestion failures and retries, lease recovery, RAG behaviour, replacement and deletion races, storage-cleanup failure | `docker compose up -d db` |
 | `npm run e2e:up && npm run test:e2e && npm run e2e:down` | Playwright (Chromium) against a separate compose project (`di-e2e`, port 3100, `.env.e2e`, mock provider) | Docker, `npx playwright install chromium` |
 | `npm run eval -- http://localhost:3000` | Opt-in **real-provider** evaluation against a running stack: known facts and pages, table lookup, long PDF, multi-document, abstention, conflict, injection. Writes `eval/results-*.json` | a stack running with `LLM_PROVIDER=openai` |
@@ -107,7 +107,7 @@ Errors are always `{"error": {"code", "message", "requestId"}}`. The API returns
 - **CORS.** None. The browser only talks to the web origin, and the API is reached through the same-origin proxy.
 - **Authorization.** Every data path is scoped by `user_id`, derived only from the session, including retrieval (in SQL), file streaming, the worker (which only touches the version it claimed) and citation resolution.
 - **Files.** Stored under random keys outside any web root (`/data/uploads`), never served statically, `Cache-Control: private, no-store`. Display names are sanitized and never used as paths.
-- **Limits.** Upload size and count, page limit, JSON body 32 KB, question 2000 chars, rate limits (auth per IP, API per IP, asks per user), model timeout and bounded retries, statement timeout.
+- **Limits.** Upload size and count, page limit, JSON body 32 KB, question 2000 chars, rate limits (login/registration per target email, API per session, questions per user; per-IP fallback for anonymous traffic), model timeout and bounded retries, statement timeout.
 - **Model.** The model has no tools, database access or secrets, and sees only the caller's eligible evidence. Its output is schema- and citation-validated and rendered as plain text (no HTML).
 - **Logs.** Structured pino JSON with request and job IDs, durations and error names. Content fields are redacted, and code never logs text, excerpts, questions, answers or tokens.
 - **Defence in depth not implemented:** Postgres row-level security (application-level scoping is enforced and tested instead).
@@ -160,7 +160,7 @@ The worker deletes the files with unlimited retries and capped backoff. Only whe
 - **Layout heuristics:** tables are rebuilt from text positions. Tables without clear column gaps, merged cells, rotated text and multi-column page layouts may be read as paragraphs. There is no OCR: scanned PDFs are rejected with a clear error.
 - **Page limit** is enforced by the worker (the document becomes `FAILED`), not at upload time.
 - **Scaling:** exact vector search is linear in a user's chunk count, and rate limits are in-memory (single API instance). A large corpus needs an ANN index with a scoped-recall check, and multiple API instances need a shared limiter.
-- **Rate-limit keying by IP** trusts the `X-Forwarded-For` header the web tier forwards. Put a trusted reverse proxy that overwrites it in front of `web` in production.
+- **IP-based rate limiting** (only the fallback for anonymous requests) trusts the `X-Forwarded-For` header the web tier forwards, which a client can forge. The abuse-relevant limits are keyed on email, session and user instead. In production, put a trusted reverse proxy that overwrites the header in front of `web`.
 - **Duplicate detection** is best-effort: two simultaneous uploads of the same file can both be accepted.
 - `npm audit` reports advisories in PostCSS 8.4.31, which Next.js 15 pins. It runs only at build time on this repo's own CSS; upgrading to Next 16 removes it.
 

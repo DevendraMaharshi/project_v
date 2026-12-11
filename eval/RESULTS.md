@@ -24,5 +24,12 @@ npm run eval -- http://localhost:3000
 
 5/8 with the mock. The multi-document, conflict and injection-resistance cases need the real-provider run.
 
-## Automated suites (this commit)
-See `npm run test:unit`, `npm run test:integration` and `npm run test:e2e`; the counts are in the final implementation report.
+## Automated suites (2026-12-11, final commit)
+| Suite | Result |
+|---|---|
+| `npm run test:unit` | 27 / 27 passed |
+| `npm run test:integration` (real Postgres, mock provider) | 32 / 32 passed |
+| `npm run test:e2e` (Playwright, Chromium, compose stack, mock provider) | 6 / 6 passed |
+| typecheck, lint, build | pass |
+
+Also verified from a fresh `git clone`: `npm ci`, typecheck, lint, unit and integration tests, and `docker compose up --build` followed by the Playwright suite.

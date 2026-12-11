@@ -23,6 +23,7 @@ Nothing below is claimed without being run in this session.
 | Production images | `docker compose up --build`: all four services healthy, migrations applied in-container, then a curl smoke test through the web proxy (register → upload → READY → cited answer on page 2 → authorized PDF stream) |
 | End-to-end | Playwright (Chromium) against an isolated compose project (`di-e2e`, `.env.e2e`) |
 | Visual check | Screenshots of the workspace, plus a full Chromium run confirming the citation preview opens the PDF at the cited page |
+| OpenAI adapter | Real SDK client exercised against a local HTTP stub (no key): embeddings order and dimension check, `json_schema` strict request, model and temperature handling, refusal → abstention |
 | Real provider | **Not run.** No OpenAI key was available. `npm run eval` was run against the mock stack only to check that the script itself works (see `eval/RESULTS.md`) |
 
 ## Real AI mistakes, and how they were caught
@@ -34,6 +35,9 @@ All of these happened during this session.
 4. **pdfjs-dist API drift.** The parser passed `isEvalSupported` and called `pdf.destroy()`, neither of which exists in pdfjs-dist v6. *Caught* by `tsc`. *Fixed* by using `pdf.loadingTask.destroy()`.
 5. **Escaping bugs in generated patch scripts.** A Python/Node one-off patch turned `'\n'` into real newlines inside TypeScript string literals, and later a `\/\/` regex into `///`. *Caught* by `tsc` (unterminated string) and a tsx transform error. *Fixed* with precise edits.
 6. **The eval script hit an unrelated local service.** `npm run eval -- --base http://localhost:3001` lost `--base` when the root script forwarded to the workspace, so the script fell back to its hard-coded default `http://localhost:3000`. On this machine a different Node application was listening there, and it received one `GET /api/v1/health` request. *Caught* by the JSON parse error. *Fixed* by removing the default: the target URL is now required (positional argument or `EVAL_BASE_URL`).
+
+7. **Rate limits could be bypassed by forging `X-Forwarded-For`.** All limiters were keyed by IP, and the IP came from a header the client controls (the web proxy forwards it; Next.js only fills it in when absent). The e2e config raises the auth limit, so no test could notice. *Caught* in the final advisor review and confirmed with curl: each new forged address got a fresh bucket. *Fixed* by keying login/registration on the normalized email and API usage on the session (IP only as the anonymous fallback), with a unit test, then re-checked with curl (29 → 28 → 27 across three forged IPs).
+8. **The worker had no real healthcheck.** Compose reported it "Healthy" only because no check was defined, although REQUIREMENTS §11 asks for one. *Caught* in the same review. *Fixed* with a heartbeat file written by the maintenance loop and a compose healthcheck on its age.
 
 ## Where human judgement is still needed
 - Run `npm run eval -- <url>` with a real `OPENAI_API_KEY` and review the answers. The mock provider proves the plumbing, not answer quality.

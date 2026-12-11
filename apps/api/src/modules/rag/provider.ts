@@ -42,20 +42,38 @@ const ANSWER_JSON_SCHEMA = {
   },
 } as const;
 
-function createOpenAIProvider(): ModelProvider {
+export interface OpenAIProviderConfig {
+  apiKey?: string;
+  baseURL?: string;
+  chatModel: string;
+  embeddingModel: string;
+  timeoutMs: number;
+  maxRetries: number;
+}
+
+const envConfig = (): OpenAIProviderConfig => ({
+  apiKey: env.OPENAI_API_KEY,
+  baseURL: env.OPENAI_BASE_URL,
+  chatModel: env.OPENAI_CHAT_MODEL,
+  embeddingModel: env.OPENAI_EMBEDDING_MODEL,
+  timeoutMs: env.MODEL_TIMEOUT_MS,
+  maxRetries: env.MODEL_MAX_RETRIES,
+});
+
+export function createOpenAIProvider(config: OpenAIProviderConfig = envConfig()): ModelProvider {
   const client = new OpenAI({
-    apiKey: env.OPENAI_API_KEY,
-    baseURL: env.OPENAI_BASE_URL,
-    timeout: env.MODEL_TIMEOUT_MS,
-    maxRetries: env.MODEL_MAX_RETRIES, // SDK retries 408/409/429/5xx and network errors with exponential backoff
+    apiKey: config.apiKey,
+    baseURL: config.baseURL,
+    timeout: config.timeoutMs,
+    maxRetries: config.maxRetries, // SDK retries 408/409/429/5xx and network errors with exponential backoff
   });
   // Reasoning-model families reject a custom temperature.
-  const supportsTemperature = !/^(o\d|gpt-5)/.test(env.OPENAI_CHAT_MODEL);
+  const supportsTemperature = !/^(o\d|gpt-5)/.test(config.chatModel);
 
   return {
     name: 'openai',
     async embed(texts) {
-      const res = await client.embeddings.create({ model: env.OPENAI_EMBEDDING_MODEL, input: texts });
+      const res = await client.embeddings.create({ model: config.embeddingModel, input: texts });
       const vectors = [...res.data].sort((a, b) => a.index - b.index).map((d) => d.embedding);
       if (vectors.length !== texts.length || vectors.some((v) => v.length !== EMBEDDING_DIMENSIONS)) {
         throw new Error(`Embedding provider returned unexpected shape (expected ${texts.length}x${EMBEDDING_DIMENSIONS})`);
@@ -64,7 +82,7 @@ function createOpenAIProvider(): ModelProvider {
     },
     async generate({ system, user }) {
       const res = await client.chat.completions.create({
-        model: env.OPENAI_CHAT_MODEL,
+        model: config.chatModel,
         messages: [
           { role: 'system', content: system },
           { role: 'user', content: user },
@@ -76,11 +94,14 @@ function createOpenAIProvider(): ModelProvider {
         },
       });
       const choice = res.choices[0];
-      if (choice?.message.refusal) return JSON.stringify({ answer: '', insufficientEvidence: true, citations: [] });
+      // A refusal is treated as an abstention (never as an answer).
+      if (choice?.message.refusal) return JSON.stringify({ answer: REFUSAL_ANSWER, insufficientEvidence: true, citations: [] });
       return choice?.message.content ?? '';
     },
   };
 }
+
+const REFUSAL_ANSWER = 'The provided documents do not contain enough information to answer this question.';
 
 let provider: ModelProvider | undefined;
 

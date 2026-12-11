@@ -6,6 +6,12 @@ const { ensureStorageDirs } = await import('../modules/documents/storage.js');
 const { claimJob, processJob } = await import('./ingestion.js');
 const { runCleanupBatch, sweepOrphans } = await import('./cleanup.js');
 const { errorSummary } = await import('../middleware/errors.js');
+const { writeFile } = await import('node:fs/promises');
+const { tmpdir } = await import('node:os');
+const path = await import('node:path');
+
+/** Touched by the maintenance loop; the container healthcheck fails if it goes stale. */
+const HEARTBEAT_FILE = process.env.WORKER_HEARTBEAT_FILE ?? path.join(tmpdir(), 'worker-heartbeat');
 
 /**
  * Background worker process: ingestion jobs (one at a time per process; scale by
@@ -31,6 +37,7 @@ async function maintenanceLoop() {
   let lastSweep = 0;
   while (running) {
     try {
+      await writeFile(HEARTBEAT_FILE, String(Date.now()));
       await runCleanupBatch();
       if (Date.now() - lastSweep > 10 * 60_000) {
         lastSweep = Date.now();
