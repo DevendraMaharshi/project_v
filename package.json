@@ -1,0 +1,27 @@
+{
+  "name": "document-intelligence",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/shared",
+    "apps/api",
+    "apps/web"
+  ],
+  "engines": {
+    "node": ">=20.11"
+  },
+  "scripts": {
+    "build": "npm run build -w @di/shared && npm run build -w @di/api && npm run build -w @di/web",
+    "typecheck": "npm run build -w @di/shared && npm run typecheck -w @di/api && npm run typecheck -w @di/web",
+    "lint": "eslint .",
+    "test": "npm run test:unit && npm run test:integration",
+    "test:unit": "npm run test:unit -w @di/api",
+    "test:integration": "npm run test:integration -w @di/api",
+    "test:e2e": "playwright test",
+    "fixtures": "npm run fixtures -w @di/api",
+    "eval": "npm run eval -w @di/api",
+    "dev:api": "npm run dev -w @di/api",
+    "dev:worker": "npm run dev:worker -w @di/api",
+    "dev:web": "npm run dev -w @di/web"
+  }
+}
