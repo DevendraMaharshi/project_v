@@ -30,5 +30,7 @@ eval/results-*.json
 .DS_Store
 Thumbs.db
 .vscode/
+# Local, per-developer Claude settings
+.claude/settings.local.json
 .idea/
 *.log

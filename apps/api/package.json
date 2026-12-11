@@ -14,7 +14,7 @@
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "fixtures": "tsx scripts/generate-fixtures.ts",
-    "eval": "tsx --env-file-if-exists=../../.env scripts/evaluate.ts"
+    "eval": "tsx scripts/evaluate.ts"
   },
   "dependencies": {
     "@di/shared": "0.1.0",
