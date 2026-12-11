@@ -24,7 +24,7 @@ const STOPWORDS = new Set(
 
 /** Lowercased content words (for lexical overlap heuristics; not for model input). */
 export function contentWords(text: string): string[] {
-  return (text.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}$%.\-]*[\p{L}\p{N}%]|[\p{L}\p{N}]/gu) ?? [])
+  return (text.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}$%.-]*[\p{L}\p{N}%]|[\p{L}\p{N}]/gu) ?? [])
     .map((w) => (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w))
     .filter((w) => !STOPWORDS.has(w));
 }

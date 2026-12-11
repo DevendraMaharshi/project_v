@@ -21,7 +21,7 @@ export function sanitizeFilename(name: string): string {
   let clean = base
     .normalize('NFKC')
     .replace(/[\u0000-\u001f\u007f]/g, '')
-    .replace(/[^\p{L}\p{N} ._()\-]/gu, '_')
+    .replace(/[^\p{L}\p{N} ._()-]/gu, '_')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 200);
