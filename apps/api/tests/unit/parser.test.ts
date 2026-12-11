@@ -56,4 +56,14 @@ describe('layoutBlocks', () => {
     const [table] = layoutBlocks(pages);
     expect(table).toMatchObject({ headers: ['Name', 'Value'], rows: [{ cells: ['alpha', '1'] }, { cells: ['beta', '2'] }] });
   });
+
+  it('reads two-column prose column by column instead of as a table', () => {
+    const col = (x: number, name: string) =>
+      Array.from({ length: 12 }, (_, i) => t(`${name} column sentence number ${i} continues here`, x, 700 - i * 14));
+    const blocks = layoutBlocks([{ pageNumber: 1, items: [t('A Full Width Title Across Both Columns Of This Page', 120, 730, 16), ...col(40, 'Left'), ...col(320, 'Right')] }]);
+    expect(blocks.some((b) => b.type === 'table')).toBe(false);
+    const text = blocks.map((b) => (b.type === 'table' ? '' : b.text)).join(' ');
+    expect(text.indexOf('Full Width')).toBeLessThan(text.indexOf('Left column sentence number 0'));
+    expect(text.indexOf('Left column sentence number 11')).toBeLessThan(text.indexOf('Right column sentence number 0'));
+  });
 });

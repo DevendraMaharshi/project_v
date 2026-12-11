@@ -39,6 +39,8 @@ All of these happened during this session.
 7. **Rate limits could be bypassed by forging `X-Forwarded-For`.** All limiters were keyed by IP, and the IP came from a header the client controls (the web proxy forwards it; Next.js only fills it in when absent). The e2e config raises the auth limit, so no test could notice. *Caught* in the final advisor review and confirmed with curl: each new forged address got a fresh bucket. *Fixed* by keying login/registration on the normalized email and API usage on the session (IP only as the anonymous fallback), with a unit test, then re-checked with curl (29 → 28 → 27 across three forged IPs).
 8. **The worker had no real healthcheck.** Compose reported it "Healthy" only because no check was defined, although REQUIREMENTS §11 asks for one. *Caught* in the same review. *Fixed* with a heartbeat file written by the maintenance loop and a compose healthcheck on its age.
 
+9. **Two-column pages were parsed as tables.** The layout code split lines on wide gaps, so the gutter of two-column prose looked like a table and sentences from both columns were interleaved. Every synthetic fixture was single-column, so all tests passed. *Caught* by ingesting a real PDF (IRS Form W-9): all 18 chunks were flagged as tables. *Fixed* by detecting a gutter with prose on both sides and reading column by column, with a unit test.
+
 ## Where human judgement is still needed
 - Run `npm run eval -- <url>` with a real `OPENAI_API_KEY` and review the answers. The mock provider proves the plumbing, not answer quality.
 - Review the retention decisions in README §7 (e.g. keeping user-authored questions after document deletion) against your privacy requirements.

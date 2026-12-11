@@ -152,6 +152,47 @@ function buildLines(items: TextItem[]): Line[] {
   });
 }
 
+/**
+ * Splits a two-column prose page into groups in reading order (left column, then
+ * right), cut at full-width lines. Returns the page as one group otherwise.
+ * "Prose" means long lines on both sides of a gutter, so tables with short cells
+ * are left intact for table reconstruction.
+ */
+function readingOrder(items: TextItem[]): TextItem[][] {
+  if (items.length === 0) return [items];
+  const minX = Math.min(...items.map((i) => i.x));
+  const width = Math.max(...items.map((i) => i.x + i.width)) - minX;
+  const middle = minX + width / 2;
+  let gutter = middle;
+  let crossing = items.filter((i) => i.x < middle && i.x + i.width > middle);
+  for (let g = minX + width * 0.35; g <= minX + width * 0.65; g += 2) {
+    const c = items.filter((i) => i.x < g && i.x + i.width > g);
+    if (c.length < crossing.length || (c.length === crossing.length && Math.abs(g - middle) < Math.abs(gutter - middle))) {
+      gutter = g;
+      crossing = c;
+    }
+  }
+  const sameRow = (a: TextItem, b: TextItem) => Math.abs(a.y - b.y) <= Math.max(2, Math.min(a.fontSize, b.fontSize) * 0.45);
+  const full = items.filter((i) => crossing.some((c) => sameRow(i, c)));
+  const rest = items.filter((i) => !full.includes(i));
+  const left = rest.filter((i) => i.x + i.width <= gutter);
+  const right = rest.filter((i) => i.x >= gutter);
+  const isProse = (side: TextItem[]) => {
+    const lengths = buildLines(side).map((l) => l.segments.reduce((n, seg) => n + seg.text.length, 0));
+    return lengths.length >= 10 && median(lengths) >= 30;
+  };
+  if (crossing.length > items.length * 0.1 || !isProse(left) || !isProse(right)) return [items];
+
+  const groups: TextItem[][] = [];
+  let top = Infinity;
+  for (const line of [...buildLines(full), { y: -Infinity }]) {
+    const inBand = (i: TextItem) => i.y < top && i.y > line.y;
+    groups.push(left.filter(inBand), right.filter(inBand), full.filter((i) => Math.abs(i.y - line.y) <= Math.max(2, i.fontSize * 0.45)));
+    top = line.y;
+  }
+  return groups.filter((g) => g.length > 0);
+}
+
 /** Column index for each segment, by horizontal overlap with header columns; null if the line does not fit. */
 function assignColumns(line: Line, columns: Segment[]): (number | null)[] | null {
   const used = new Set<number>();
@@ -187,7 +228,7 @@ export function layoutBlocks(pages: RawPage[]): Block[] {
   let openColumns: Segment[] | null = null;
 
   for (const page of pages) {
-    const lines = buildLines(page.items).filter(
+    const lines = readingOrder(page.items).flatMap(buildLines).filter(
       (l) => l.segments.length > 0 && !(l.segments.length === 1 && PAGE_FURNITURE.test(l.segments[0]!.text)),
     );
     const bodySize = median(lines.map((l) => l.fontSize));
