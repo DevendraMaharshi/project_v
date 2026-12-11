@@ -7,7 +7,7 @@ import { env } from './env.js';
  * Redaction is a safety net, not a licence to pass sensitive objects in.
  */
 export const logger = pino({
-  level: env.NODE_ENV === 'test' ? 'silent' : env.LOG_LEVEL,
+  level: env.NODE_ENV === 'test' ? (process.env.TEST_LOG_LEVEL ?? 'silent') : env.LOG_LEVEL,
   base: { service: process.env.SERVICE_NAME ?? 'api' },
   redact: {
     paths: [

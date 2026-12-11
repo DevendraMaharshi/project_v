@@ -224,7 +224,7 @@ export async function askQuestion(
       // Same lock order (by id) as replace/delete, which take FOR UPDATE on these rows.
       const { rows } = await tx.execute<{ id: string; active_version_id: string | null }>(
         sql`SELECT id, active_version_id FROM documents
-            WHERE id = ANY(${docIds}::uuid[]) AND user_id = ${userId} AND status = 'READY' AND deleted_at IS NULL
+            WHERE id = ANY(${sql.param(docIds)}::uuid[]) AND user_id = ${userId} AND status = 'READY' AND deleted_at IS NULL
             ORDER BY id FOR SHARE`,
       );
       const active = new Map(rows.map((r) => [r.id, r.active_version_id]));
